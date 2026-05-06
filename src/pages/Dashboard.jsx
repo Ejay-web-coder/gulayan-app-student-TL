@@ -7,7 +7,7 @@ function Dashboard() {
   const [plants, setPlants] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
-
+//done
   useEffect(() => {
     const fetchPlants = async () => {
       try {
@@ -24,6 +24,7 @@ function Dashboard() {
 
     fetchPlants();
   }, []);
+  //done
 
   const totalPlants = plants.length;
   const estimatedCounts = plants.reduce(
