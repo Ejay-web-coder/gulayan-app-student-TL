@@ -20,36 +20,73 @@ function Records() {
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const observerTarget = useRef(null);
   const isInInitialMount = useRef(true);
+  const PAGE_SIZE = 12;
 
-  const handleSearchPlants = async () => {
-    // TODO search from the the backend; in case that all records is not yet loaded
-  }
   const handleLoadRecords = async (page = 1, append = false) => {
-    //TODO: load the data from the database
-    //TODO: implement paginated data loading
+    if (page === 1) {
+      setIsLoading(true);
+    } else {
+      setIsLoadingMore(true);
+    }
+
+    try {
+      const response = await api.get('plants', {
+        params: { page }
+      });
+
+      const list = response.data?.data ?? response.data ?? [];
+      const pagination = response.data?.meta;
+      const nextUrl = response.data?.links?.next;
+
+      setRecords((prev) => {
+        if (append) {
+          const existingIds = new Set(prev.map((item) => item.id));
+          const newItems = list.filter((item) => !existingIds.has(item.id));
+          return [...prev, ...newItems];
+        }
+        return list;
+      });
+
+      setHasMore(Boolean(nextUrl || (Array.isArray(list) && list.length === PAGE_SIZE)));
+      setCurrentPage(page);
+    } catch (error) {
+      console.error(error);
+      toast.error(error.message || 'Unable to load records.');
+    } finally {
+      setIsLoading(false);
+      setIsLoadingMore(false);
+    }
   }
+
   const handleAddRecord = async (formData) => {
     try {
-      //TODO: make add new record functional
-      toast.success("New record saved.");
-    } catch (error) {
-      console.error(error);
-      toast.error("Error encountered while saving record.");
-    }
+      const response = await api.post('plants', formData);
+      const createdRecord = response.data?.data ?? response.data;
 
-    setIsModalOpen(false)
-  }
-  const handleUpdateRecord = async (data) => {
-    try {
-      //TODO make update record functional
-      toast.success("Plant data updated.");
+      setRecords((prev) => [createdRecord, ...prev]);
+      toast.success('New record saved.');
+      setIsModalOpen(false);
     } catch (error) {
       console.error(error);
-      toast.error("Error encountered during update.");
-    } finally {
-      setIsEditRecord(false);
+      toast.error(error.message || 'Error encountered while saving record.');
     }
   }
+
+  const handleUpdateRecord = async (recordData) => {
+    try {
+      const response = await api.put(`plants/${recordData.id}`, recordData);
+      const updatedRecord = response.data?.data ?? response.data ?? recordData;
+
+      setRecords((prev) => prev.map((item) => item.id === updatedRecord.id ? updatedRecord : item));
+      toast.success('Plant data updated.');
+      setIsEditRecord(false);
+      setDataToUpdate(null);
+    } catch (error) {
+      console.error(error);
+      toast.error(error.message || 'Error encountered during update.');
+    }
+  }
+
   const handleDeleteRecord = async (data) => {
     try {
       const isDelete = confirm("Are you sure you want to delete this record?");
