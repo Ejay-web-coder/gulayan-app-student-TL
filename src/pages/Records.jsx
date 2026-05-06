@@ -21,32 +21,81 @@ function Records() {
   const observerTarget = useRef(null);
   const isInInitialMount = useRef(true);
 
-  const handleSearchPlants = async () => {
-    // TODO search from the the backend; in case that all records is not yet loaded
-  }
   const handleLoadRecords = async (page = 1, append = false) => {
-    //TODO: load the data from the database
-    //TODO: implement paginated data loading
+    try {
+      // Set loading state
+      if (page === 1 && !append) {
+        setIsLoading(true);
+      } else {
+        setIsLoadingMore(true);
+      }
+
+      // Fetch data from backend with pagination and optional search
+      const response = await api.get('/plants', {
+        params: {
+          page: page,
+          per_page: 10,
+          search: searchTerm || undefined // Only include search param if there's a search term
+        }
+      });
+
+      const { data, pagination } = response.data;
+
+      // Append or replace records
+      if (append) {
+        setRecords(prev => [...prev, ...data]);
+      } else {
+        setRecords(data);
+      }
+
+      // Update pagination state
+      setHasMore(pagination.has_more);
+      setCurrentPage(pagination.current_page);
+
+    } catch (error) {
+      console.error('Error loading records:', error);
+      toast.error("Error loading records.");
+    } finally {
+      setIsLoading(false);
+      setIsLoadingMore(false);
+    }
   }
+
   const handleAddRecord = async (formData) => {
     try {
-      //TODO: make add new record functional
+      setIsLoading(true);
+      await api.post('/plants', formData);
       toast.success("New record saved.");
+      
+      // Reload records to show the new one
+      setCurrentPage(1);
+      setHasMore(true);
+      handleLoadRecords(1, false);
     } catch (error) {
       console.error(error);
       toast.error("Error encountered while saving record.");
+    } finally {
+      setIsLoading(false);
     }
 
     setIsModalOpen(false)
   }
+
   const handleUpdateRecord = async (data) => {
     try {
-      //TODO make update record functional
+      setIsLoading(true);
+      await api.put(`/plants/${data.id}`, data);
       toast.success("Plant data updated.");
+      
+      // Update the record in the list
+      setRecords(prev => prev.map(record => 
+        record.id === data.id ? data : record
+      ));
     } catch (error) {
       console.error(error);
       toast.error("Error encountered during update.");
     } finally {
+      setIsLoading(false);
       setIsEditRecord(false);
     }
   }
@@ -63,11 +112,8 @@ function Records() {
       toast.error("Error encountered while deleting record.");
     }
   }
-  const filteredRecords = records.filter(record =>
-    record.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    record.variety?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    record.seedling_source?.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredRecords = records; // Backend now handles filtering
+  
   const loadMore = useCallback(() => {
     if (!isLoadingMore && hasMore && !searchTerm) {
       const nextPage = currentPage + 1;
@@ -110,14 +156,10 @@ function Records() {
       isInInitialMount.current = false;
       return;
     }
-    if (searchTerm) {
-      setCurrentPage(1);
-      setHasMore(false);
-    } else {
-      setCurrentPage(1);
-      setHasMore(true);
-      handleLoadRecords(1, false);
-    }
+    // When search term changes, reload records with the new search query
+    setCurrentPage(1);
+    setHasMore(!searchTerm); // Disable pagination when searching
+    handleLoadRecords(1, false);
   }, [searchTerm]);
 
   return (
